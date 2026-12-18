@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { CHASE_LINES } from '../config/banter';
+import { MUST_HAVE_WEIGHT, createLinePicker } from './banter';
+import { mulberry32 } from './rng';
+
+describe('createLinePicker', () => {
+  it('never says the same line twice in a row', () => {
+    const next = createLinePicker(CHASE_LINES, mulberry32(7));
+    let prev = '';
+    for (let i = 0; i < 1000; i++) {
+      const line = next();
+      expect(line).not.toBe(prev);
+      prev = line;
+    }
+  });
+
+  it('says every line, and must-haves more often', () => {
+    const next = createLinePicker(CHASE_LINES, mulberry32(1));
+    const bagSize = CHASE_LINES.reduce((n, l) => n + (l.mustHave ? MUST_HAVE_WEIGHT : 1), 0);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < bagSize * 10; i++) {
+      const line = next();
+      counts.set(line, (counts.get(line) ?? 0) + 1);
+    }
+    for (const l of CHASE_LINES) expect(counts.get(l.text)).toBeGreaterThan(0);
+    expect(counts.get('Did you merge that PR?')).toBeGreaterThan(counts.get('Quick sync?')!);
+  });
+
+  it('includes all of the must-have lines', () => {
+    const must = CHASE_LINES.filter((l) => l.mustHave).map((l) => l.text);
+    expect(must).toEqual([
+      'Did you run replay checks?',
+      'Did you merge that PR?',
+      'Turn your cameras',
+      'Is it a good morning?',
+      "I'm hungry",
+    ]);
+  });
+});

@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { CHASE_LINES, EVENT_LINES } from '../../config/banter';
 import { CAUGHT_LINES, CHARACTERS } from '../../config/characters';
+import { createLinePicker, pickOne } from '../../core/banter';
 import { createChaser, stepChaser, type Chaser } from '../../core/chaser';
-import { seedFromString } from '../../core/rng';
+import { mulberry32, seedFromString } from '../../core/rng';
 import {
   createScore,
   recordDistance,
@@ -59,6 +61,15 @@ export class RunScene extends Phaser.Scene {
   private input2!: InputMapper;
   private sfx = new Sfx();
 
+  // Hunter's speech bubble. Cosmetic only, so it uses its own rng, not the course seed.
+  private banterRng = mulberry32(Date.now() >>> 0);
+  private nextChaseLine = createLinePicker(CHASE_LINES, this.banterRng);
+  private bubble!: Phaser.GameObjects.Container;
+  private bubbleBg!: Phaser.GameObjects.Graphics;
+  private bubbleText!: Phaser.GameObjects.Text;
+  private bubbleUntil = 0;
+  private nextLineAt = 0;
+
   private runner!: Phaser.GameObjects.Image;
   private skis!: Phaser.GameObjects.Image;
   private runnerShadow!: Phaser.GameObjects.Image;
@@ -109,6 +120,22 @@ export class RunScene extends Phaser.Scene {
       .container(0, 0)
       .setScrollFactor(0)
       .setDepth(HUD_DEPTH + 1);
+
+    this.bubbleBg = this.add.graphics();
+    this.bubbleText = this.add
+      .text(0, 0, '', {
+        ...FONT,
+        fontSize: '15px',
+        color: '#17324d',
+        fontStyle: 'bold',
+        align: 'center',
+        wordWrap: { width: 220 },
+      })
+      .setOrigin(0.5, 1);
+    this.bubble = this.add
+      .container(0, 0, [this.bubbleBg, this.bubbleText])
+      .setDepth(HUD_DEPTH - 2)
+      .setVisible(false);
 
     const kb = this.input.keyboard!;
     kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
@@ -161,6 +188,9 @@ export class RunScene extends Phaser.Scene {
     for (const img of this.sprites.values()) img.destroy();
     this.sprites.clear();
     this.trailPoints = [];
+    this.bubble.setVisible(false);
+    this.bubbleUntil = 0;
+    this.nextLineAt = 0;
     this.ball.setVisible(false);
     this.rider.setVisible(false);
     this.ballShadow.setVisible(false);
@@ -181,10 +211,11 @@ export class RunScene extends Phaser.Scene {
       this.best = total;
       localStorage.setItem(BEST_KEY, String(total));
     }
-    const line = CAUGHT_LINES[Math.floor(Math.random() * CAUGHT_LINES.length)]!;
+    const line = pickOne(CAUGHT_LINES, this.banterRng);
+    const quote = pickOne(EVENT_LINES.caught, this.banterRng);
     this.showMessage(
       'CAUGHT!',
-      `${line}\n\n${CHARACTERS.chaser.displayName} caught ${CHARACTERS.runner.displayName} at ${Math.floor(this.score.distance)} m\n` +
+      `${CHARACTERS.chaser.displayName}: "${quote}"\n${line}\n\n${CHARACTERS.chaser.displayName} caught ${CHARACTERS.runner.displayName} at ${Math.floor(this.score.distance)} m\n` +
         `Score ${total}${isBest ? '  (new best!)' : `   Best ${this.best}`}\n\nR, Enter or click to ride again`,
     );
   }
@@ -203,6 +234,7 @@ export class RunScene extends Phaser.Scene {
         input = { ...input, jumpPressed: false }; // edges fire once per frame
         this.accumulator -= STEP;
       }
+      this.updateBanter();
     } else if (this.state === 'title') {
       // Idle drift so the title screen isn't static.
       this.skier.x = Math.sin(this.time.now / 1500) * 40;
@@ -243,6 +275,7 @@ export class RunScene extends Phaser.Scene {
           this.ball.setVisible(true);
           this.rider.setVisible(true);
           this.ballShadow.setVisible(true);
+          this.say(pickOne(EVENT_LINES.spawn, this.banterRng));
           break;
         case 'absorbed':
           this.removeObstacle(e.obstacle);
@@ -252,6 +285,7 @@ export class RunScene extends Phaser.Scene {
           this.sfx.chip();
           this.cameras.main.shake(150, 0.004);
           this.toast('CHIPPED!', c.x, c.y - c.radius - 20, '#17324d');
+          this.say(pickOne(EVENT_LINES.hunterChipped, this.banterRng));
           break;
         case 'caught':
           this.sfx.caught();
@@ -261,6 +295,52 @@ export class RunScene extends Phaser.Scene {
           break;
       }
     }
+  }
+
+  /** Hunter's running commentary: a new line every few seconds of chase time. */
+  private updateBanter(): void {
+    const c = this.chaser;
+    if (c.phase !== 'chasing' || c.chaseTime < this.nextLineAt) return;
+    this.say(this.nextChaseLine());
+  }
+
+  private sayIfChasing(lines: readonly string[]): void {
+    if (this.chaser.phase === 'chasing') this.say(pickOne(lines, this.banterRng));
+  }
+
+  /** Shows a speech bubble over Hunter and schedules the next line. */
+  private say(text: string): void {
+    const c = this.chaser;
+    this.bubbleText.setText(text);
+    const w = this.bubbleText.width + 24;
+    const h = this.bubbleText.height + 14;
+    this.bubbleBg
+      .clear()
+      .fillStyle(0xffffff, 0.97)
+      .fillRoundedRect(-w / 2, -h - 3, w, h, 10)
+      .fillTriangle(-8, -4, 8, -4, 0, 8)
+      .lineStyle(2, 0x8f7a5e)
+      .strokeRoundedRect(-w / 2, -h - 3, w, h, 10);
+    this.bubbleText.setPosition(0, -10);
+    this.bubble.setVisible(true).setScale(0.6);
+    this.tweens.add({ targets: this.bubble, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    this.bubbleUntil = c.chaseTime + 2.6;
+    this.nextLineAt = c.chaseTime + 3.2 + this.banterRng() * 1.8;
+  }
+
+  /** Keeps the bubble over Hunter, or pinned under the arrow while he's off screen. */
+  private placeBubble(): void {
+    const c = this.chaser;
+    if (!this.bubble.visible) return;
+    if (c.phase !== 'chasing' || c.chaseTime > this.bubbleUntil) {
+      this.bubble.setVisible(false);
+      return;
+    }
+    const cam = this.cameras.main;
+    const riderTop = c.y - c.radius * 0.8 - 48 * Math.max(1, c.radius / 40);
+    const x = Phaser.Math.Clamp(c.x, cam.scrollX + 130, cam.scrollX + cam.width - 130);
+    const y = Math.max(riderTop - 6, cam.scrollY + 110);
+    this.bubble.setPosition(x, y);
   }
 
   private onSkierEvent(e: ReturnType<typeof stepSkier>[number]): void {
@@ -275,15 +355,20 @@ export class RunScene extends Phaser.Scene {
           const pts = trickPoints(e.rotations);
           this.score.style += pts;
           this.toast(`${trickName(e.rotations)}!  +${pts}`, s.x, s.y - 50, '#1f8a4c');
+          if (this.chaser.phase === 'chasing' && this.banterRng() < 0.5) {
+            this.say(pickOne(EVENT_LINES.robertTrick, this.banterRng));
+          }
         }
         break;
       case 'bad-landing':
         this.sfx.crash();
         this.toast('Wiped out!', s.x, s.y - 50, '#b3261e');
+        this.sayIfChasing(EVENT_LINES.robertCrash);
         break;
       case 'crash':
         this.sfx.crash();
         this.cameras.main.shake(120, 0.005);
+        this.sayIfChasing(EVENT_LINES.robertCrash);
         break;
       case 'slowed':
         break;
@@ -429,6 +514,7 @@ export class RunScene extends Phaser.Scene {
     }
 
     this.updateThreatIndicator();
+    this.placeBubble();
   }
 
   /** Off-screen arrow plus rumble, so the chaser never arrives unannounced. */
