@@ -39,6 +39,8 @@ import { TUNING } from '../../core/tuning';
 import { chunkKey, chunksInRect, generateChunk, type Obstacle } from '../../core/world';
 import { Sfx } from '../audio';
 import { InputMapper } from '../input';
+import { LeaderboardPanel } from '../leaderboardPanel';
+import { createLeaderboardStore } from '../leaderboardStore';
 import { SpeechBubble } from '../speechBubble';
 import { TEX } from '../textures';
 
@@ -75,6 +77,7 @@ export class RunScene extends Phaser.Scene {
   private sprites = new Map<string, Phaser.GameObjects.Image>();
 
   private input2!: InputMapper;
+  private board!: LeaderboardPanel;
   private sfx = new Sfx();
 
   // Speech bubbles. Cosmetic only, so they use their own rng, not the course seed.
@@ -155,7 +158,18 @@ export class RunScene extends Phaser.Scene {
     kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.input.on('pointerdown', () => {
       this.sfx.unlock();
-      if (this.state === 'title' || this.state === 'over') this.startRun();
+      if (this.state === 'title') this.startRun();
+    });
+
+    this.board = new LeaderboardPanel(createLeaderboardStore(), {
+      // While a name is being typed, let the keys reach the text box instead of the game.
+      onTypingChange: (typing) => (typing ? kb.disableGlobalCapture() : kb.enableGlobalCapture()),
+      onRideAgain: () => {
+        if (this.state === 'over') this.startRun();
+      },
+      onMainMenu: () => {
+        if (this.state === 'over') this.goToTitle();
+      },
     });
 
     this.resetRun(readSeedParam() ?? randomSeedText());
@@ -169,16 +183,21 @@ export class RunScene extends Phaser.Scene {
   // ---------------------------------------------------------------- flow
 
   private onKey(e: KeyboardEvent): void {
+    if (this.board.isTyping) return;
     this.sfx.unlock();
     const key = e.key.toLowerCase();
+    if (key === 'l') return this.board.toggle();
     if (key === 'm') {
       const muted = this.sfx.toggleMute();
       this.toast(muted ? 'Muted' : 'Sound on', this.skier.x, this.skier.y - 60, '#4b6a85');
       return;
     }
     if (this.state === 'title' && (key === ' ' || key === 'enter')) return this.startRun();
-    if (this.state === 'over' && (key === 'r' || key === 'enter' || key === ' '))
-      return this.startRun();
+    if (this.state === 'over') {
+      if (key === 'r' || key === 'enter' || key === ' ') return this.startRun();
+      if (key === 'escape' || key === 't') return this.goToTitle();
+      return;
+    }
     if (
       (key === 'p' || key === 'escape') &&
       (this.state === 'running' || this.state === 'paused')
@@ -225,6 +244,7 @@ export class RunScene extends Phaser.Scene {
   private startRun(): void {
     if (this.state === 'over') this.resetRun(readSeedParam() ?? randomSeedText());
     this.overlay.removeAll(true);
+    this.board.showActions(false);
     this.state = 'running';
   }
 
@@ -264,10 +284,27 @@ export class RunScene extends Phaser.Scene {
         '',
         `Score ${total}${isBest ? '  (new best!)' : `   Best ${this.best}`}   ·   ${pickOne(CAUGHT_LINES, this.banterRng)}`,
         '',
-        'R, Enter or click to ride again',
+        this.board.name
+          ? `Score posted for ${this.board.name}. Your rank is in the leaderboard.`
+          : 'Type your name in the leaderboard to get ranked next time.',
+        'Enter: ride again   ·   Esc: main menu',
       ].join('\n'),
       { align: 'left', titleColor: '#b3261e', mono: true },
     );
+    this.board.showActions(true);
+    void this.board.submitRun({
+      score: total,
+      distance: Math.floor(this.score.distance),
+      seed: this.seedText,
+    });
+  }
+
+  /** Back to the title screen on a fresh mountain. */
+  private goToTitle(): void {
+    this.board.showActions(false);
+    this.resetRun(readSeedParam() ?? randomSeedText());
+    this.state = 'title';
+    this.showTitle();
   }
 
   // ---------------------------------------------------------------- update
@@ -630,7 +667,7 @@ export class RunScene extends Phaser.Scene {
     this.hudRight.setText(`Best ${this.best}\nSeed ${this.seedText}`).setX(width - 16);
     this.hudHint
       .setText(
-        'Steer ←/→ or mouse · ↓ tuck · ↑ brake · Space jump (hold to spin) · Shift boost · P pause · M mute',
+        'Steer ←/→ or mouse · ↓ tuck · ↑ brake · Space jump (hold to spin) · Shift boost · P pause · M mute · L leaderboard',
       )
       .setY(height - 10);
 
@@ -736,6 +773,7 @@ export class RunScene extends Phaser.Scene {
       `${r} merged some code that broke production.\n${c} saw the alerts, and now he's coming down the mountain on a snowball.\n\n` +
         'Jump the hazards you would otherwise hit. Land spins to fill TAILWIND,\n' +
         'then boost to escape. Steer the snowball into rocks to chip it down.\n\n' +
+        'Type your name in the leaderboard (top right) to get ranked. L hides it.\n\n' +
         'Press Space or click to drop in',
       { clover: true },
     );

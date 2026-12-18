@@ -62,6 +62,7 @@ Requires Node 22+. This repo's `.npmrc` pins the public npm registry.
   - **Out to lunch** when a support ticket comes in (a drift or flag slows him down).
   - **In a meeting** while paused, and **Offline** when caught.
 - **Tea** (a cup with a green band): Robert skis past it, but if Hunter's snowball rolls over it he stops for a 1.5 s tea break. Lead him into tea to buy time.
+- **Leaderboard** (top right, always visible; press **L** to hide or show it): type your name once and every finished run is posted automatically. It shows each player's best run. After getting caught, use **Ride again** (Enter) or **Main menu** (Esc).
 - **Incident ticket:** getting caught ends the run with an incident report. It shows the ticket number and severity (SEV-3 to SEV-1, by how long you lasted), stats, both characters' last words, and action items.
 - **Hunter (the chaser):** a rumble and an arrow warn you at 700 m, and the snowball arrives at 800 m. It speeds up over time, grows as it swallows obstacles, and shrinks and stalls when it hits rocks. A big enough jump sails over it. If it catches you, the run ends.
 
@@ -121,3 +122,13 @@ Textures are generated at boot in `src/game/textures.ts` under the keys in `TEX`
 
 All code, art and audio in this repo are original. The research notes cite the classic genre only
 for design analysis. Do not add code, sprites, sounds or data from other games.
+
+## Leaderboard setup (Supabase)
+
+The leaderboard is shared through a free [Supabase](https://supabase.com) table. Without one it falls back to a per-browser board.
+
+1. Create a Supabase project, then run [`docs/leaderboard.sql`](docs/leaderboard.sql) in its SQL Editor.
+2. In GitHub, go to Settings → Secrets and variables → Actions → **Variables** and add `SUPABASE_URL` (the Project URL) and `SUPABASE_ANON_KEY` (the anon public key). The anon key is meant to be public: row-level security only lets it read scores and add new ones.
+3. Re-run the deploy workflow, or push to `main`.
+
+For local dev, put the same values in `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
