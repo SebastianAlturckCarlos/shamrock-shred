@@ -31,7 +31,7 @@ describe('createLinePicker', () => {
     expect(must).toEqual([
       'Did you run replay checks?',
       'Did you merge that PR?',
-      'Turn your cameras',
+      'Turn your cameras on',
       'Is it a good morning?',
       "I'm hungry",
     ]);

@@ -12,7 +12,7 @@ export const CHASE_LINES: BanterLine[] = [
   // Must-haves.
   { text: 'Did you run replay checks?', mustHave: true },
   { text: 'Did you merge that PR?', mustHave: true },
-  { text: 'Turn your cameras', mustHave: true },
+  { text: 'Turn your cameras on', mustHave: true },
   { text: 'Is it a good morning?', mustHave: true },
   { text: "I'm hungry", mustHave: true },
 
