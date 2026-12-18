@@ -23,11 +23,11 @@ export const CHARACTERS = {
   },
 } as const;
 
-/** Lines shown on the game-over slip. One is picked at random. */
+/** Incident-report lines shown on the game-over screen. One is picked at random. */
 export const CAUGHT_LINES = [
-  'Delivery status: intercepted.',
-  'Shipment rerouted into a snowball.',
-  'Proof of delivery: unavailable.',
-  'Freight status: rolled up.',
-  'Load secured. Unfortunately, by the snowball.',
+  'Root cause: Robert.',
+  'Rollback initiated.',
+  'Postmortem scheduled for 9 a.m.',
+  'Incident status: escalated into a snowball.',
+  'Production is still down, by the way.',
 ] as const;

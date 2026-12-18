@@ -55,7 +55,7 @@ export const CHASE_LINES: BanterLine[] = [
 
   // Hunger.
   { text: 'Anyone ordering lunch?' },
-  { text: 'Coffee run after this?' },
+  { text: 'Does anyone want tea?' },
 ];
 
 /** Context lines that interrupt the rotation when something happens. */

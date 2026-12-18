@@ -2,7 +2,8 @@
 
 An original top-down downhill chase game for the browser, built with **Phaser 4** and **TypeScript**.
 
-> Robert has a delivery to make. Hunter has a snowball.
+> Robert merged some code that broke production. Hunter, his manager, saw the alerts, and he's coming
+> down the mountain after Robert on a snowball.
 > Carve down an endless, seeded mountain. Jump the hazards you'd otherwise hit, land spins to fill
 > your **tailwind**, and boost away from a snowball that grows every time it swallows a tree.
 

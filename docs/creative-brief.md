@@ -14,7 +14,8 @@ This is our original spiritual successor to the 1991 downhill genre. It turns th
 > - **Characters:** two team-provided reference photos define the cast.
 >   - **Robert** (the runner) is the player: curly brown hair, blue blazer.
 >   - **Hunter** (the chaser) rides the growing snowball: short dark hair, tan sweater, light blue collar.
->   Both are original cartoon sprites drawn in code from those traits. The photos are not in the repo, and the display names are set in `src/config/characters.ts`. Pip and Big Lou below are superseded.
+>     Both are original cartoon sprites drawn in code from those traits. The photos are not in the repo, and the display names are set in `src/config/characters.ts`. Pip and Big Lou below are superseded.
+> - **Premise:** this replaces the courier fantasy. Robert merged some code that broke production, and Hunter, his manager, is chasing him down the mountain to talk about it. Parcels and cabins in the later roadmap get re-themed to match.
 > - **Mechanics:** the chase works as proposed: the snowball grows by swallowing obstacles, rocks chip it, and tricks fill tailwind for an escape.
 > - **v0.1 scope:** approved as listed in the MVP section. It is now built; see the README.
 

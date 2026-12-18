@@ -589,7 +589,7 @@ export class RunScene extends Phaser.Scene {
     const c = CHARACTERS.chaser.displayName;
     this.showMessage(
       'SHAMROCK SHRED',
-      `${r} has a delivery to make. ${c} has a snowball.\n\n` +
+      `${r} merged some code that broke production.\n${c} saw the alerts, and now he's coming down the mountain on a snowball.\n\n` +
         'Jump the hazards you would otherwise hit. Land spins to fill TAILWIND,\n' +
         'then boost to escape. Steer the snowball into rocks to chip it down.\n\n' +
         'Press Space or click to drop in',
