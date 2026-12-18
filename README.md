@@ -53,7 +53,7 @@ Requires Node 22+. This repo's `.npmrc` pins the public npm registry.
 - **Slow hazards** (round: drifts, flags) halve your speed.
 - **Launchers** (bright with a chevron: ramps, bumps) throw you into the air. Ramps throw you higher the faster you hit them.
 - **Spins:** land a full rotation for big points and tailwind. Land mid-spin and you wipe out.
-- **Hunter's commentary:** Hunter, Robert's manager, shouts manager-isms at Robert during the chase ("Did you merge that PR?"). Edit the lines in `src/config/banter.ts`.
+- **Hunter's commentary:** Hunter, Robert's manager, shouts manager-isms at Robert during the chase ("Did you merge that PR?"). Robert talks back: he has lines for landing spins, boosting, crashing and dropping in, and he answers some of Hunter's questions. Edit all of it in `src/config/banter.ts`.
 - **Hunter (the chaser):** a rumble and an arrow warn you at 700 m, and the snowball arrives at 800 m. It speeds up over time, grows as it swallows obstacles, and shrinks and stalls when it hits rocks. A big enough jump sails over it. If it catches you, the run ends.
 
 ## Project layout
@@ -75,7 +75,7 @@ src/
     audio.ts     procedural Web Audio SFX
   config/
     characters.ts  display names, colors, game-over lines
-    banter.ts      what Hunter says to Robert during the chase
+    banter.ts      what Hunter and Robert say to each other
 docs/
   research.md        deep-research report: original mechanics, genre, library choice
   creative-brief.md  design options and decisions

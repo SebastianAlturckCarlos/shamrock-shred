@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHASE_LINES, EVENT_LINES } from '../../config/banter';
+import { CHASE_LINES, EVENT_LINES, ROBERT_LINES, ROBERT_REPLIES } from '../../config/banter';
 import { CAUGHT_LINES, CHARACTERS } from '../../config/characters';
 import { createLinePicker, pickOne } from '../../core/banter';
 import { createChaser, stepChaser, type Chaser } from '../../core/chaser';
@@ -24,6 +24,7 @@ import { TUNING } from '../../core/tuning';
 import { chunkKey, chunksInRect, generateChunk, type Obstacle } from '../../core/world';
 import { Sfx } from '../audio';
 import { InputMapper } from '../input';
+import { SpeechBubble } from '../speechBubble';
 import { TEX } from '../textures';
 
 type State = 'title' | 'running' | 'paused' | 'over';
@@ -61,14 +62,18 @@ export class RunScene extends Phaser.Scene {
   private input2!: InputMapper;
   private sfx = new Sfx();
 
-  // Hunter's speech bubble. Cosmetic only, so it uses its own rng, not the course seed.
+  // Speech bubbles. Cosmetic only, so they use their own rng, not the course seed.
   private banterRng = mulberry32(Date.now() >>> 0);
   private nextChaseLine = createLinePicker(CHASE_LINES, this.banterRng);
-  private bubble!: Phaser.GameObjects.Container;
-  private bubbleBg!: Phaser.GameObjects.Graphics;
-  private bubbleText!: Phaser.GameObjects.Text;
-  private bubbleUntil = 0;
+  private nextTrickLine = createLinePicker(
+    ROBERT_LINES.trick.map((text) => ({ text })),
+    this.banterRng,
+  );
+  private hunterBubble!: SpeechBubble;
+  private robertBubble!: SpeechBubble;
   private nextLineAt = 0;
+  /** A reply Robert will say once scene time passes `at` (ms). */
+  private pendingReply: { text: string; at: number } | null = null;
 
   private runner!: Phaser.GameObjects.Image;
   private skis!: Phaser.GameObjects.Image;
@@ -121,21 +126,8 @@ export class RunScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(HUD_DEPTH + 1);
 
-    this.bubbleBg = this.add.graphics();
-    this.bubbleText = this.add
-      .text(0, 0, '', {
-        ...FONT,
-        fontSize: '15px',
-        color: '#17324d',
-        fontStyle: 'bold',
-        align: 'center',
-        wordWrap: { width: 220 },
-      })
-      .setOrigin(0.5, 1);
-    this.bubble = this.add
-      .container(0, 0, [this.bubbleBg, this.bubbleText])
-      .setDepth(HUD_DEPTH - 2)
-      .setVisible(false);
+    this.hunterBubble = new SpeechBubble(this, CHARACTERS.chaser.sweater, HUD_DEPTH - 2);
+    this.robertBubble = new SpeechBubble(this, CHARACTERS.runner.jacket, HUD_DEPTH - 3);
 
     const kb = this.input.keyboard!;
     kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
@@ -188,9 +180,10 @@ export class RunScene extends Phaser.Scene {
     for (const img of this.sprites.values()) img.destroy();
     this.sprites.clear();
     this.trailPoints = [];
-    this.bubble.setVisible(false);
-    this.bubbleUntil = 0;
+    this.hunterBubble.hide();
+    this.robertBubble.hide();
     this.nextLineAt = 0;
+    this.pendingReply = null;
     this.ball.setVisible(false);
     this.rider.setVisible(false);
     this.ballShadow.setVisible(false);
@@ -201,6 +194,7 @@ export class RunScene extends Phaser.Scene {
     if (this.state === 'over') this.resetRun(readSeedParam() ?? randomSeedText());
     this.overlay.removeAll(true);
     this.state = 'running';
+    this.robert(ROBERT_LINES.start);
   }
 
   private endRun(): void {
@@ -213,9 +207,10 @@ export class RunScene extends Phaser.Scene {
     }
     const line = pickOne(CAUGHT_LINES, this.banterRng);
     const quote = pickOne(EVENT_LINES.caught, this.banterRng);
+    const reply = pickOne(ROBERT_LINES.caught, this.banterRng);
     this.showMessage(
       'CAUGHT!',
-      `${CHARACTERS.chaser.displayName}: "${quote}"\n${line}\n\n${CHARACTERS.chaser.displayName} caught ${CHARACTERS.runner.displayName} at ${Math.floor(this.score.distance)} m\n` +
+      `${CHARACTERS.chaser.displayName}: "${quote}"\n${CHARACTERS.runner.displayName}: "${reply}"\n${line}\n\n${CHARACTERS.chaser.displayName} caught ${CHARACTERS.runner.displayName} at ${Math.floor(this.score.distance)} m\n` +
         `Score ${total}${isBest ? '  (new best!)' : `   Best ${this.best}`}\n\nR, Enter or click to ride again`,
     );
   }
@@ -250,7 +245,10 @@ export class RunScene extends Phaser.Scene {
     const s = this.skier;
     const wasBoosting = s.boosting;
     for (const e of stepSkier(s, input, STEP)) this.onSkierEvent(e);
-    if (s.boosting && !wasBoosting) this.sfx.boost();
+    if (s.boosting && !wasBoosting) {
+      this.sfx.boost();
+      this.robert(ROBERT_LINES.boost);
+    }
 
     const near = this.obstaclesNear(s.x, s.y, 64);
     for (const e of resolveContacts(s, near)) this.onSkierEvent(e);
@@ -286,6 +284,10 @@ export class RunScene extends Phaser.Scene {
           this.cameras.main.shake(150, 0.004);
           this.toast('CHIPPED!', c.x, c.y - c.radius - 20, '#17324d');
           this.say(pickOne(EVENT_LINES.hunterChipped, this.banterRng));
+          this.pendingReply = {
+            text: pickOne(ROBERT_LINES.hunterChipped, this.banterRng),
+            at: this.time.now + 900,
+          };
           break;
         case 'caught':
           this.sfx.caught();
@@ -297,8 +299,12 @@ export class RunScene extends Phaser.Scene {
     }
   }
 
-  /** Hunter's running commentary: a new line every few seconds of chase time. */
+  /** Hunter's running commentary every few seconds of chase time, and Robert's replies. */
   private updateBanter(): void {
+    if (this.pendingReply && this.time.now >= this.pendingReply.at) {
+      this.robertBubble.show(this.pendingReply.text, 2200);
+      this.pendingReply = null;
+    }
     const c = this.chaser;
     if (c.phase !== 'chasing' || c.chaseTime < this.nextLineAt) return;
     this.say(this.nextChaseLine());
@@ -308,39 +314,35 @@ export class RunScene extends Phaser.Scene {
     if (this.chaser.phase === 'chasing') this.say(pickOne(lines, this.banterRng));
   }
 
-  /** Shows a speech bubble over Hunter and schedules the next line. */
+  /** Hunter says `text`. Robert may answer a moment later, and the next line is scheduled. */
   private say(text: string): void {
-    const c = this.chaser;
-    this.bubbleText.setText(text);
-    const w = this.bubbleText.width + 24;
-    const h = this.bubbleText.height + 14;
-    this.bubbleBg
-      .clear()
-      .fillStyle(0xffffff, 0.97)
-      .fillRoundedRect(-w / 2, -h - 3, w, h, 10)
-      .fillTriangle(-8, -4, 8, -4, 0, 8)
-      .lineStyle(2, 0x8f7a5e)
-      .strokeRoundedRect(-w / 2, -h - 3, w, h, 10);
-    this.bubbleText.setPosition(0, -10);
-    this.bubble.setVisible(true).setScale(0.6);
-    this.tweens.add({ targets: this.bubble, scale: 1, duration: 140, ease: 'Back.easeOut' });
-    this.bubbleUntil = c.chaseTime + 2.6;
-    this.nextLineAt = c.chaseTime + 3.2 + this.banterRng() * 1.8;
+    this.hunterBubble.show(text);
+    const replies = ROBERT_REPLIES[text];
+    if (replies && this.banterRng() < 0.7) {
+      this.pendingReply = { text: pickOne(replies, this.banterRng), at: this.time.now + 1100 };
+    }
+    this.nextLineAt = this.chaser.chaseTime + 3.2 + this.banterRng() * 1.8;
   }
 
-  /** Keeps the bubble over Hunter, or pinned under the arrow while he's off screen. */
-  private placeBubble(): void {
+  /** Robert says a line from `lines`, right now. */
+  private robert(lines: readonly string[]): void {
+    this.robertBubble.show(pickOne(lines, this.banterRng), 2000);
+  }
+
+  /** Keeps each bubble over its speaker. Hunter's pins under the arrow while he's off screen. */
+  private placeBubbles(): void {
+    const cam = this.cameras.main;
+    const s = this.skier;
+    this.robertBubble.update(s.x, Math.max(s.y - airHeight(s) - 56, cam.scrollY + 110));
+
     const c = this.chaser;
-    if (!this.bubble.visible) return;
-    if (c.phase !== 'chasing' || c.chaseTime > this.bubbleUntil) {
-      this.bubble.setVisible(false);
+    if (c.phase !== 'chasing') {
+      this.hunterBubble.hide();
       return;
     }
-    const cam = this.cameras.main;
     const riderTop = c.y - c.radius * 0.8 - 48 * Math.max(1, c.radius / 40);
     const x = Phaser.Math.Clamp(c.x, cam.scrollX + 130, cam.scrollX + cam.width - 130);
-    const y = Math.max(riderTop - 6, cam.scrollY + 110);
-    this.bubble.setPosition(x, y);
+    this.hunterBubble.update(x, Math.max(riderTop - 6, cam.scrollY + 110));
   }
 
   private onSkierEvent(e: ReturnType<typeof stepSkier>[number]): void {
@@ -355,19 +357,26 @@ export class RunScene extends Phaser.Scene {
           const pts = trickPoints(e.rotations);
           this.score.style += pts;
           this.toast(`${trickName(e.rotations)}!  +${pts}`, s.x, s.y - 50, '#1f8a4c');
+          this.robertBubble.show(this.nextTrickLine(), 2000);
           if (this.chaser.phase === 'chasing' && this.banterRng() < 0.5) {
-            this.say(pickOne(EVENT_LINES.robertTrick, this.banterRng));
+            // Hunter reacts a beat later so the two bubbles don't land at once.
+            const reaction = pickOne(EVENT_LINES.robertTrick, this.banterRng);
+            this.time.delayedCall(700, () => {
+              if (this.state === 'running') this.say(reaction);
+            });
           }
         }
         break;
       case 'bad-landing':
         this.sfx.crash();
         this.toast('Wiped out!', s.x, s.y - 50, '#b3261e');
+        this.robert(ROBERT_LINES.crash);
         this.sayIfChasing(EVENT_LINES.robertCrash);
         break;
       case 'crash':
         this.sfx.crash();
         this.cameras.main.shake(120, 0.005);
+        this.robert(ROBERT_LINES.crash);
         this.sayIfChasing(EVENT_LINES.robertCrash);
         break;
       case 'slowed':
@@ -514,7 +523,7 @@ export class RunScene extends Phaser.Scene {
     }
 
     this.updateThreatIndicator();
-    this.placeBubble();
+    this.placeBubbles();
   }
 
   /** Off-screen arrow plus rumble, so the chaser never arrives unannounced. */
