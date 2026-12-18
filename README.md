@@ -11,6 +11,8 @@ Shamrock Shred is a _spiritual successor_ to classic 90s downhill games. It has 
 characters, art, rules and courses. See [docs/research.md](docs/research.md) for the background and
 [docs/creative-brief.md](docs/creative-brief.md) for the design.
 
+**Play it:** https://sebastianalturckcarlos.github.io/shamrock-shred/
+
 ## Quick start
 
 ```bash
