@@ -74,6 +74,8 @@ export class RunScene extends Phaser.Scene {
   private nextLineAt = 0;
   /** A reply Robert will say once scene time passes `at` (ms). */
   private pendingReply: { text: string; at: number } | null = null;
+  /** While Robert is answering Hunter (ms), his other lines wait their turn. */
+  private robertReplyUntil = 0;
 
   private runner!: Phaser.GameObjects.Image;
   private skis!: Phaser.GameObjects.Image;
@@ -184,6 +186,7 @@ export class RunScene extends Phaser.Scene {
     this.robertBubble.hide();
     this.nextLineAt = 0;
     this.pendingReply = null;
+    this.robertReplyUntil = 0;
     this.ball.setVisible(false);
     this.rider.setVisible(false);
     this.ballShadow.setVisible(false);
@@ -303,6 +306,7 @@ export class RunScene extends Phaser.Scene {
   private updateBanter(): void {
     if (this.pendingReply && this.time.now >= this.pendingReply.at) {
       this.robertBubble.show(this.pendingReply.text, 2200);
+      this.robertReplyUntil = this.time.now + 2200;
       this.pendingReply = null;
     }
     const c = this.chaser;
@@ -326,7 +330,13 @@ export class RunScene extends Phaser.Scene {
 
   /** Robert says a line from `lines`, right now. */
   private robert(lines: readonly string[]): void {
-    this.robertBubble.show(pickOne(lines, this.banterRng), 2000);
+    this.robertSays(pickOne(lines, this.banterRng));
+  }
+
+  /** Answers to Hunter win: other Robert lines are skipped while one is queued or showing. */
+  private robertSays(text: string): void {
+    if (this.pendingReply || this.time.now < this.robertReplyUntil) return;
+    this.robertBubble.show(text, 2000);
   }
 
   /** Keeps each bubble over its speaker. Hunter's pins under the arrow while he's off screen. */
@@ -357,7 +367,7 @@ export class RunScene extends Phaser.Scene {
           const pts = trickPoints(e.rotations);
           this.score.style += pts;
           this.toast(`${trickName(e.rotations)}!  +${pts}`, s.x, s.y - 50, '#1f8a4c');
-          this.robertBubble.show(this.nextTrickLine(), 2000);
+          this.robertSays(this.nextTrickLine());
           if (this.chaser.phase === 'chasing' && this.banterRng() < 0.5) {
             // Hunter reacts a beat later so the two bubbles don't land at once.
             const reaction = pickOne(EVENT_LINES.robertTrick, this.banterRng);
