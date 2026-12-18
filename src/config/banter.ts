@@ -77,13 +77,17 @@ export const EVENT_LINES = {
   ],
 } as const;
 
-/** What Robert (the developer) says. He talks with or without Hunter around. */
+/** What Robert (the developer) says. He talks with or without Hunter around, and he's a bit snarky. */
 export const ROBERT_LINES = {
   /** Dropping in at the start of a run. */
   start: [
     "It's just a one-line change",
     'Pushing straight to prod!',
     "What's the worst that could happen?",
+    'Code review is for people who make mistakes',
+    'Friday deploy, baby!',
+    "I'll write the tests later. Probably.",
+    'Who needs staging?',
   ],
   /** Landing a clean spin. */
   trick: [
@@ -97,9 +101,25 @@ export const ROBERT_LINES = {
     'Green build!',
     'Clean rebase!',
     'Approved by me, for me!',
+    'Put THAT in my performance review',
+    'Senior engineer energy',
+    'Story points: zero. Style points: infinite.',
+    "Can't page me if you can't catch me",
+    'Did you see that, or were you in a meeting?',
+    'Add that to the sprint demo',
+    "That's what peak velocity looks like",
   ],
   /** Starting a tailwind boost. */
-  boost: ['Force push!', 'Fast-forward merge!', 'Hotfix incoming!', 'Rolling back!'],
+  boost: [
+    'Force push!',
+    'Fast-forward merge!',
+    'Hotfix incoming!',
+    'Rolling back!',
+    "I'm out of office!",
+    'Setting my status to away',
+    "Bye! Let's circle back never!",
+    'Skipping the pipeline!',
+  ],
   /** Crashing or wiping out. */
   crash: [
     "It's a known issue",
@@ -108,25 +128,85 @@ export const ROBERT_LINES = {
     'Worked on my machine...',
     'That was a dependency',
     'Rollback! Rollback!',
+    "That tree wasn't in the requirements",
+    "Who approved that tree's PR?",
+    "That's a product problem",
+    "Pretty sure that's infra's fault",
+    'I meant to do that',
+    'Works in staging...',
   ],
   /** Hunter hits a rock behind him. */
-  hunterChipped: ['Careful, that rock is legacy code', 'Blocked!', "Ha! That's a merge conflict"],
+  hunterChipped: [
+    'Careful, that rock is legacy code',
+    'Blocked!',
+    "Ha! That's a merge conflict",
+    'Sounds like a you problem',
+    'Should have read the docs',
+    'Have you tried turning it off and on again?',
+    'Did YOU run replay checks?',
+  ],
   /** Robert gets caught (shown on the game-over screen). */
-  caught: ['...can we take this offline?', 'I can explain the PR', 'In my defense, it passed CI'],
+  caught: [
+    '...can we take this offline?',
+    'I can explain the PR',
+    'In my defense, it passed CI',
+    'Technically, you approved it',
+    'This feels like a calendar invite',
+    "Fine. But I'm putting this in the retro.",
+  ],
 } as const;
 
 /** Robert answers some of Hunter's lines about a second after Hunter says them. */
 export const ROBERT_REPLIES: Record<string, readonly string[]> = {
-  'Did you run replay checks?': ['Running them now!', 'Define "run"', 'They were green... ish'],
-  'Did you merge that PR?': ["...that's the problem", 'Which one?', 'Technically, yes'],
-  'Turn your cameras on': ['My camera is broken', "It's on, it's just dark", "I'm on my phone!"],
-  'Is it a good morning?': ['It was!', 'Ask me after this', 'Not anymore'],
-  "I'm hungry": ['Me too!', 'Then go get lunch!', 'Lunch is on me if you stop chasing'],
-  'Does anyone want tea?': ['Yes please!', 'After I fix prod'],
-  'Any blockers?': ['You, mainly', 'This snowball'],
-  "What's the ETA?": ['Two weeks', 'Five minutes, tops'],
-  'Is it deployed yet?': ["That's the problem!", 'Very deployed'],
-  'Did CI pass?': ['Eventually!', 'Mostly!'],
-  'Quick sync?': ["I'm a bit busy right now!", 'Can it be async?'],
-  "You're on mute": ['Am I?', "Can't hear you!"],
+  'Did you run replay checks?': [
+    'Running them now!',
+    'Define "run"',
+    'They were green... ish',
+    'Did YOU?',
+    'They run themselves, right?',
+  ],
+  'Did you merge that PR?': [
+    "...that's the problem",
+    'Which one?',
+    'Technically, yes',
+    'You approved it!',
+    'Yes. You are welcome.',
+  ],
+  'Turn your cameras on': [
+    'My camera is broken',
+    "It's on, it's just dark",
+    "I'm on my phone!",
+    'My camera is in a meeting',
+    "It's on. This is just my face.",
+  ],
+  'Is it a good morning?': [
+    'It was!',
+    'Ask me after this',
+    'Not anymore',
+    "It's 4 p.m.",
+    'It was until you showed up',
+  ],
+  "I'm hungry": [
+    'Me too!',
+    'Then go get lunch!',
+    'Lunch is on me if you stop chasing',
+    'Then stop chasing me and eat!',
+    'Have you tried a snack?',
+  ],
+  'Does anyone want tea?': ['Yes please!', 'After I fix prod', 'Is this a bribe?'],
+  'Any blockers?': ['You, mainly', 'This snowball', 'You. You are the blocker.'],
+  "What's the ETA?": ['Two weeks', 'Five minutes, tops', 'Same as last sprint'],
+  'Is it deployed yet?': ["That's the problem!", 'Very deployed', 'Extremely deployed'],
+  'Did CI pass?': ['Eventually!', 'Mostly!', 'Define "pass"'],
+  'Quick sync?': ["I'm a bit busy right now!", 'Can it be async?', 'Is it ever quick?'],
+  "You're on mute": ['Am I?', "Can't hear you!", 'On purpose'],
+  'Got a sec?': ['Nope!', 'Check my calendar'],
+  'Can you hop on a call?': ['My Wi-Fi is down', "I'm literally on a mountain"],
+  'Did you write tests for that?': ['The users are the tests', 'In spirit'],
+  'Works on your machine?': ['Then ship my machine!', 'Flawlessly'],
+  'How many story points is that?': ['Yes', 'All of them'],
+  'Is this a five-minute fix?': ['Everything is a five-minute fix', 'Five dev-minutes'],
+  'Who approved this PR?': ['You did', 'The bot did'],
+  'Did you update the docs?': ['The code IS the docs', "What's a doc?"],
+  'Can we hotfix it?': ["That's how we got here!"],
 };

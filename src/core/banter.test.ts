@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHASE_LINES } from '../config/banter';
+import { CHASE_LINES, EVENT_LINES, ROBERT_REPLIES } from '../config/banter';
 import { MUST_HAVE_WEIGHT, createLinePicker } from './banter';
 import { mulberry32 } from './rng';
 
@@ -35,5 +35,21 @@ describe('createLinePicker', () => {
       'Is it a good morning?',
       "I'm hungry",
     ]);
+  });
+});
+
+describe('ROBERT_REPLIES', () => {
+  it('only replies to lines Hunter actually says (catches typos)', () => {
+    const hunterSays = new Set<string>([
+      ...CHASE_LINES.map((l) => l.text),
+      ...Object.values(EVENT_LINES).flat(),
+    ]);
+    for (const line of Object.keys(ROBERT_REPLIES)) expect(hunterSays).toContain(line);
+  });
+
+  it('has a reply for every must-have line', () => {
+    for (const l of CHASE_LINES.filter((l) => l.mustHave)) {
+      expect(ROBERT_REPLIES[l.text]?.length).toBeGreaterThan(0);
+    }
   });
 });
