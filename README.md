@@ -127,7 +127,7 @@ for design analysis. Do not add code, sprites, sounds or data from other games.
 
 The leaderboard is shared through a free [Supabase](https://supabase.com) table. Without one it falls back to a per-browser board.
 
-1. Create a Supabase project, then run [`docs/leaderboard.sql`](docs/leaderboard.sql) in its SQL Editor.
+1. Create a Supabase project and apply the table in [`supabase/migrations/`](supabase/migrations): run `npx supabase link --project-ref <ref>` then `npx supabase db push`, or paste the SQL into the dashboard's SQL Editor.
 2. In GitHub, go to Settings → Secrets and variables → Actions → **Variables** and add `SUPABASE_URL` (the Project URL) and `SUPABASE_ANON_KEY` (the anon public key). The anon key is meant to be public: row-level security only lets it read scores and add new ones.
 3. Re-run the deploy workflow, or push to `main`.
 
