@@ -5,7 +5,7 @@
  */
 export const CHARACTERS = {
   runner: {
-    displayName: 'The Runner',
+    displayName: 'Robert',
     skin: 0xf2c9a8,
     hair: 0x6b4428, // curly brown
     jacket: 0x2f5d93, // blue blazer
@@ -14,7 +14,7 @@ export const CHARACTERS = {
     skis: 0x1f8a4c, // shamrock green
   },
   chaser: {
-    displayName: 'The Chaser',
+    displayName: 'Hunter',
     skin: 0xf0c4a0,
     hair: 0x3b2a1e, // short dark hair
     sweater: 0x8f7a5e, // tan sweater

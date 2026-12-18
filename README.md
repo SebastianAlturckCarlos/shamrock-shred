@@ -2,7 +2,7 @@
 
 An original top-down downhill chase game for the browser, built with **Phaser 4** and **TypeScript**.
 
-> The Runner has a delivery to make. The Chaser has a snowball.
+> Robert has a delivery to make. Hunter has a snowball.
 > Carve down an endless, seeded mountain. Jump the hazards you'd otherwise hit, land spins to fill
 > your **tailwind**, and boost away from a snowball that grows every time it swallows a tree.
 
@@ -52,7 +52,7 @@ Requires Node 22+. This repo's `.npmrc` pins the public npm registry.
 - **Slow hazards** (round: drifts, flags) halve your speed.
 - **Launchers** (bright with a chevron: ramps, bumps) throw you into the air. Ramps throw you higher the faster you hit them.
 - **Spins:** land a full rotation for big points and tailwind. Land mid-spin and you wipe out.
-- **The Chaser:** a rumble and an arrow warn you at 700 m, and the snowball arrives at 800 m. It speeds up over time, grows as it swallows obstacles, and shrinks and stalls when it hits rocks. A big enough jump sails over it. If it catches you, the run ends.
+- **Hunter (the chaser):** a rumble and an arrow warn you at 700 m, and the snowball arrives at 800 m. It speeds up over time, grows as it swallows obstacles, and shrinks and stalls when it hits rocks. A big enough jump sails over it. If it catches you, the run ends.
 
 ## Project layout
 
