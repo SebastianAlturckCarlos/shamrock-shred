@@ -47,6 +47,13 @@ describe('ROBERT_REPLIES', () => {
     for (const line of Object.keys(ROBERT_REPLIES)) expect(hunterSays).toContain(line);
   });
 
+  it('has a reply for every event line Hunter says', () => {
+    const events = Object.entries(EVENT_LINES).filter(([key]) => key !== 'caught');
+    for (const [, lines] of events) {
+      for (const line of lines) expect(ROBERT_REPLIES[line]?.length, line).toBeGreaterThan(0);
+    }
+  });
+
   it('has a reply for every must-have line', () => {
     for (const l of CHASE_LINES.filter((l) => l.mustHave)) {
       expect(ROBERT_REPLIES[l.text]?.length).toBeGreaterThan(0);

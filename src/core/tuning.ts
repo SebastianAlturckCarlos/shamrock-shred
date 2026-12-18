@@ -70,6 +70,7 @@ export const TUNING = {
     absorbGrowth: 2.5,
     rockShrink: 12,
     rockStun: 0.9,
+    teaStun: 1.5, // Hunter stops for a sip
     catchFactor: 0.75,
     jumpOverFactor: 0.9, // air height above radius * this escapes a catch
   },

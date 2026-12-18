@@ -18,6 +18,7 @@ export type ChaserEvent =
   | { type: 'spawn' }
   | { type: 'absorbed'; obstacle: Obstacle }
   | { type: 'chipped'; obstacle: Obstacle }
+  | { type: 'tea'; obstacle: Obstacle }
   | { type: 'caught' };
 
 export interface ChaserTarget {
@@ -98,6 +99,9 @@ export function stepChaser(
     if (info.chaser === 'absorb') {
       c.radius = Math.min(k.maxRadius, c.radius + k.absorbGrowth);
       events.push({ type: 'absorbed', obstacle: o });
+    } else if (info.chaser === 'sip') {
+      c.stun = Math.max(c.stun, k.teaStun);
+      events.push({ type: 'tea', obstacle: o });
     } else {
       c.radius = Math.max(k.minRadius, c.radius - k.rockShrink);
       c.stun = k.rockStun;

@@ -74,6 +74,21 @@ describe('chaser and obstacles', () => {
     expect(c.stun).toBeGreaterThan(0);
   });
 
+  it('stops for tea without changing size', () => {
+    const c = spawned({ x: 0, y: 8000, height: 0 });
+    const r0 = c.radius;
+    const events = stepChaser(
+      c,
+      { x: c.x, y: c.y + 600, height: 0 },
+      900,
+      [{ id: 'cup', kind: 'tea', x: c.x, y: c.y }],
+      DT,
+    );
+    expect(events[0]?.type).toBe('tea');
+    expect(c.stun).toBe(TUNING.chaser.teaStun);
+    expect(c.radius).toBe(r0);
+  });
+
   it('never shrinks below its minimum size', () => {
     const c = spawned({ x: 0, y: 8000, height: 0 });
     for (let i = 0; i < 20; i++) {

@@ -70,6 +70,26 @@ export class Sfx {
   chip(): void {
     this.tone(90, 0.2, 'square', 0.15, 40);
   }
+  /** A short, friendly two-note chat ping for when Hunter messages Robert. Original sound. */
+  notify(): void {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [
+      [988, 0],
+      [1319, 0.085],
+    ].forEach(([freq, delay]) => {
+      const osc = this.ctx!.createOscillator();
+      const gain = this.ctx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq!, now + delay!);
+      gain.gain.setValueAtTime(0.0001, now + delay!);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + delay! + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay! + 0.16);
+      osc.connect(gain).connect(this.ctx!.destination);
+      osc.start(now + delay!);
+      osc.stop(now + delay! + 0.18);
+    });
+  }
   caught(): void {
     this.tone(400, 0.8, 'sawtooth', 0.12, 60);
   }

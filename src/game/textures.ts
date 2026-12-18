@@ -21,8 +21,10 @@ export const TEX = {
   flag: 'flag',
   ramp: 'ramp',
   bump: 'bump',
+  tea: 'tea',
   clover: 'clover',
   sparkle: 'sparkle',
+  statusAvatar: 'status-avatar',
 } as const;
 
 type G = Phaser.GameObjects.Graphics;
@@ -158,11 +160,48 @@ export function createTextures(scene: Phaser.Scene): void {
     g.lineStyle(2.5, 0xc99a1a).beginPath().moveTo(9, 13).lineTo(16, 7).lineTo(23, 13).strokePath();
   });
 
+  // Tea: Hunter stops for it, Robert skis past. A cup with a shamrock-green band and steam.
+  bake(scene, TEX.tea, 30, 34, (g) => {
+    g.lineStyle(2, 0xb8cde0)
+      .beginPath()
+      .moveTo(11, 10)
+      .lineTo(9, 6)
+      .lineTo(11, 2)
+      .strokePath()
+      .beginPath()
+      .moveTo(17, 10)
+      .lineTo(15, 6)
+      .lineTo(17, 2)
+      .strokePath();
+    g.fillStyle(0x8a6240).fillEllipse(14, 31, 24, 5); // saucer
+    g.fillStyle(0xfdf6e8).fillRoundedRect(4, 12, 20, 18, 4);
+    g.lineStyle(3, 0xfdf6e8).strokeCircle(25, 20, 4); // handle
+    g.fillStyle(0x1f8a4c).fillRect(4, 17, 20, 4);
+    g.fillStyle(0xc77d3a).fillEllipse(14, 13, 18, 4); // the tea
+  });
+
   // UI bits.
   bake(scene, TEX.clover, 40, 44, (g) => {
     g.fillStyle(0x1f8a4c);
     g.fillCircle(20, 10, 9).fillCircle(10, 22, 9).fillCircle(30, 22, 9);
     g.fillRect(18, 24, 4, 18);
+  });
+  // Tiny Robert headshot for the status card.
+  bake(scene, TEX.statusAvatar, 28, 28, (g) => {
+    g.fillStyle(0xdde9f3).fillRoundedRect(0, 0, 28, 28, 6);
+    g.fillStyle(r.jacket).fillRoundedRect(5, 20, 18, 10, 4);
+    g.fillStyle(r.skin).fillCircle(14, 14, 7);
+    g.fillStyle(r.hair);
+    for (const [x, y] of [
+      [8, 10],
+      [11, 7],
+      [15, 6],
+      [19, 8],
+      [20, 11],
+      [13, 8],
+    ] as const) {
+      g.fillCircle(x, y, 2.8);
+    }
   });
   bake(scene, TEX.sparkle, 8, 8, (g) => {
     g.fillStyle(0xffffff).fillCircle(4, 4, 3);

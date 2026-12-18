@@ -1,8 +1,15 @@
 import Phaser from 'phaser';
-import { CHASE_LINES, EVENT_LINES, ROBERT_LINES, ROBERT_REPLIES } from '../../config/banter';
+import {
+  CHASE_LINES,
+  EVENT_LINES,
+  ROBERT_CAUGHT_REPLIES,
+  ROBERT_REPLIES,
+} from '../../config/banter';
 import { CAUGHT_LINES, CHARACTERS } from '../../config/characters';
+import { ACTION_ITEMS } from '../../config/incident';
 import { createLinePicker, pickOne } from '../../core/banter';
 import { createChaser, stepChaser, type Chaser } from '../../core/chaser';
+import { buildIncident, createRunStats, type RunStats } from '../../core/incident';
 import { mulberry32, seedFromString } from '../../core/rng';
 import {
   createScore,
@@ -20,6 +27,14 @@ import {
   type Skier,
   type SkierInput,
 } from '../../core/skier';
+import {
+  clearStatus,
+  createStatus,
+  currentStatus,
+  setStatus,
+  type Status,
+  type StatusKind,
+} from '../../core/status';
 import { TUNING } from '../../core/tuning';
 import { chunkKey, chunksInRect, generateChunk, type Obstacle } from '../../core/world';
 import { Sfx } from '../audio';
@@ -65,17 +80,21 @@ export class RunScene extends Phaser.Scene {
   // Speech bubbles. Cosmetic only, so they use their own rng, not the course seed.
   private banterRng = mulberry32(Date.now() >>> 0);
   private nextChaseLine = createLinePicker(CHASE_LINES, this.banterRng);
-  private nextTrickLine = createLinePicker(
-    ROBERT_LINES.trick.map((text) => ({ text })),
-    this.banterRng,
-  );
   private hunterBubble!: SpeechBubble;
   private robertBubble!: SpeechBubble;
   private nextLineAt = 0;
   /** A reply Robert will say once scene time passes `at` (ms). */
   private pendingReply: { text: string; at: number } | null = null;
-  /** While Robert is answering Hunter (ms), his other lines wait their turn. */
-  private robertReplyUntil = 0;
+
+  // Robert's chat status and the numbers for the incident ticket.
+  private status: Status = createStatus();
+  private stats: RunStats = createRunStats();
+  private statusCard!: Phaser.GameObjects.Container;
+  private statusBg!: Phaser.GameObjects.Graphics;
+  private statusDot!: Phaser.GameObjects.Graphics;
+  private statusLabel!: Phaser.GameObjects.Text;
+  private statusReason!: Phaser.GameObjects.Text;
+  private shownStatus: StatusKind | null = null;
 
   private runner!: Phaser.GameObjects.Image;
   private skis!: Phaser.GameObjects.Image;
@@ -130,6 +149,7 @@ export class RunScene extends Phaser.Scene {
 
     this.hunterBubble = new SpeechBubble(this, CHARACTERS.chaser.sweater, HUD_DEPTH - 2);
     this.robertBubble = new SpeechBubble(this, CHARACTERS.runner.jacket, HUD_DEPTH - 3);
+    this.createStatusCard();
 
     const kb = this.input.keyboard!;
     kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
@@ -164,8 +184,16 @@ export class RunScene extends Phaser.Scene {
       (this.state === 'running' || this.state === 'paused')
     ) {
       this.state = this.state === 'running' ? 'paused' : 'running';
-      if (this.state === 'paused') this.showMessage('Paused', 'P or Esc to resume');
-      else this.overlay.removeAll(true);
+      if (this.state === 'paused') {
+        setStatus(this.status, 'paused', this.stats.seconds);
+        this.showMessage(
+          'In a meeting',
+          `${CHARACTERS.runner.displayName} will be right back.\n\nP or Esc to resume`,
+        );
+      } else {
+        clearStatus(this.status, this.stats.seconds);
+        this.overlay.removeAll(true);
+      }
     }
   }
 
@@ -186,7 +214,8 @@ export class RunScene extends Phaser.Scene {
     this.robertBubble.hide();
     this.nextLineAt = 0;
     this.pendingReply = null;
-    this.robertReplyUntil = 0;
+    this.status = createStatus();
+    this.stats = createRunStats();
     this.ball.setVisible(false);
     this.rider.setVisible(false);
     this.ballShadow.setVisible(false);
@@ -197,7 +226,6 @@ export class RunScene extends Phaser.Scene {
     if (this.state === 'over') this.resetRun(readSeedParam() ?? randomSeedText());
     this.overlay.removeAll(true);
     this.state = 'running';
-    this.robert(ROBERT_LINES.start);
   }
 
   private endRun(): void {
@@ -208,13 +236,37 @@ export class RunScene extends Phaser.Scene {
       this.best = total;
       localStorage.setItem(BEST_KEY, String(total));
     }
-    const line = pickOne(CAUGHT_LINES, this.banterRng);
+    setStatus(this.status, 'caught', this.stats.seconds);
+    this.stats.distance = this.score.distance;
+    const r = CHARACTERS.runner.displayName;
+    const h = CHARACTERS.chaser.displayName;
+    const ticket = buildIncident(this.stats, this.seed, ACTION_ITEMS, this.banterRng);
     const quote = pickOne(EVENT_LINES.caught, this.banterRng);
-    const reply = pickOne(ROBERT_LINES.caught, this.banterRng);
+    const reply = pickOne(ROBERT_CAUGHT_REPLIES, this.banterRng);
+    const st = this.stats;
     this.showMessage(
-      'CAUGHT!',
-      `${CHARACTERS.chaser.displayName}: "${quote}"\n${CHARACTERS.runner.displayName}: "${reply}"\n${line}\n\n${CHARACTERS.chaser.displayName} caught ${CHARACTERS.runner.displayName} at ${Math.floor(this.score.distance)} m\n` +
-        `Score ${total}${isBest ? '  (new best!)' : `   Best ${this.best}`}\n\nR, Enter or click to ride again`,
+      `${ticket.id} · ${ticket.severity}`,
+      [
+        `Production outage: ${r}'s merge`,
+        '',
+        `Status:          Resolved (${r} caught at ${Math.floor(this.score.distance)} m)`,
+        `Duration:        ${ticket.duration}`,
+        `Root cause:      ${r}`,
+        `Detected by:     ${h}`,
+        `Bugs deployed:   ${String(st.bugsDeployed).padEnd(5)} Support tickets: ${st.supportTickets}`,
+        `Tea breaks:      ${String(st.teaBreaks).padEnd(5)} Tricks landed:   ${st.tricks}`,
+        '',
+        `${h}: "${quote}"`,
+        `${r}: "${reply}"`,
+        '',
+        'Action items:',
+        ...ticket.actionItems.map((a) => `  [ ] ${a}`),
+        '',
+        `Score ${total}${isBest ? '  (new best!)' : `   Best ${this.best}`}   ·   ${pickOne(CAUGHT_LINES, this.banterRng)}`,
+        '',
+        'R, Enter or click to ride again',
+      ].join('\n'),
+      { align: 'left', titleColor: '#b3261e', mono: true },
     );
   }
 
@@ -245,13 +297,11 @@ export class RunScene extends Phaser.Scene {
   }
 
   private simulate(input: SkierInput): void {
+    this.stats.seconds += STEP;
     const s = this.skier;
     const wasBoosting = s.boosting;
     for (const e of stepSkier(s, input, STEP)) this.onSkierEvent(e);
-    if (s.boosting && !wasBoosting) {
-      this.sfx.boost();
-      this.robert(ROBERT_LINES.boost);
-    }
+    if (s.boosting && !wasBoosting) this.sfx.boost();
 
     const near = this.obstaclesNear(s.x, s.y, 64);
     for (const e of resolveContacts(s, near)) this.onSkierEvent(e);
@@ -276,7 +326,7 @@ export class RunScene extends Phaser.Scene {
           this.ball.setVisible(true);
           this.rider.setVisible(true);
           this.ballShadow.setVisible(true);
-          this.say(pickOne(EVENT_LINES.spawn, this.banterRng));
+          this.say(pickOne(EVENT_LINES.spawn, this.banterRng), true);
           break;
         case 'absorbed':
           this.removeObstacle(e.obstacle);
@@ -287,10 +337,12 @@ export class RunScene extends Phaser.Scene {
           this.cameras.main.shake(150, 0.004);
           this.toast('CHIPPED!', c.x, c.y - c.radius - 20, '#17324d');
           this.say(pickOne(EVENT_LINES.hunterChipped, this.banterRng));
-          this.pendingReply = {
-            text: pickOne(ROBERT_LINES.hunterChipped, this.banterRng),
-            at: this.time.now + 900,
-          };
+          break;
+        case 'tea':
+          this.removeObstacle(e.obstacle);
+          this.stats.teaBreaks++;
+          this.toast('TEA BREAK', c.x, c.y - c.radius - 20, '#1f8a4c');
+          this.say(pickOne(EVENT_LINES.tea, this.banterRng));
           break;
         case 'caught':
           this.sfx.caught();
@@ -306,37 +358,31 @@ export class RunScene extends Phaser.Scene {
   private updateBanter(): void {
     if (this.pendingReply && this.time.now >= this.pendingReply.at) {
       this.robertBubble.show(this.pendingReply.text, 2200);
-      this.robertReplyUntil = this.time.now + 2200;
       this.pendingReply = null;
     }
     const c = this.chaser;
     if (c.phase !== 'chasing' || c.chaseTime < this.nextLineAt) return;
-    this.say(this.nextChaseLine());
+    this.say(this.nextChaseLine(), true);
   }
 
   private sayIfChasing(lines: readonly string[]): void {
     if (this.chaser.phase === 'chasing') this.say(pickOne(lines, this.banterRng));
   }
 
-  /** Hunter says `text`. Robert may answer a moment later, and the next line is scheduled. */
-  private say(text: string): void {
+  /**
+   * Hunter says `text` (with a chat ping). Robert always answers lines he has a reply for:
+   * Robert never talks unprompted. `asks` marks Hunter asking Robert to do something, which
+   * sets Robert's status to Away.
+   */
+  private say(text: string, asks = false): void {
     this.hunterBubble.show(text);
+    this.sfx.notify();
+    if (asks) setStatus(this.status, 'hunterAsks', this.stats.seconds);
     const replies = ROBERT_REPLIES[text];
-    if (replies && this.banterRng() < 0.7) {
-      this.pendingReply = { text: pickOne(replies, this.banterRng), at: this.time.now + 1100 };
-    }
+    this.pendingReply = replies
+      ? { text: pickOne(replies, this.banterRng), at: this.time.now + 1100 }
+      : null;
     this.nextLineAt = this.chaser.chaseTime + 3.2 + this.banterRng() * 1.8;
-  }
-
-  /** Robert says a line from `lines`, right now. */
-  private robert(lines: readonly string[]): void {
-    this.robertSays(pickOne(lines, this.banterRng));
-  }
-
-  /** Answers to Hunter win: other Robert lines are skipped while one is queued or showing. */
-  private robertSays(text: string): void {
-    if (this.pendingReply || this.time.now < this.robertReplyUntil) return;
-    this.robertBubble.show(text, 2000);
   }
 
   /** Keeps each bubble over its speaker. Hunter's pins under the arrow while he's off screen. */
@@ -367,8 +413,8 @@ export class RunScene extends Phaser.Scene {
           const pts = trickPoints(e.rotations);
           this.score.style += pts;
           this.toast(`${trickName(e.rotations)}!  +${pts}`, s.x, s.y - 50, '#1f8a4c');
-          this.robertSays(this.nextTrickLine());
-          if (this.chaser.phase === 'chasing' && this.banterRng() < 0.5) {
+          this.stats.tricks++;
+          if (this.chaser.phase === 'chasing' && !this.pendingReply && this.banterRng() < 0.5) {
             // Hunter reacts a beat later so the two bubbles don't land at once.
             const reaction = pickOne(EVENT_LINES.robertTrick, this.banterRng);
             this.time.delayedCall(700, () => {
@@ -380,16 +426,16 @@ export class RunScene extends Phaser.Scene {
       case 'bad-landing':
         this.sfx.crash();
         this.toast('Wiped out!', s.x, s.y - 50, '#b3261e');
-        this.robert(ROBERT_LINES.crash);
-        this.sayIfChasing(EVENT_LINES.robertCrash);
+        this.bugDeployed();
         break;
       case 'crash':
         this.sfx.crash();
         this.cameras.main.shake(120, 0.005);
-        this.robert(ROBERT_LINES.crash);
-        this.sayIfChasing(EVENT_LINES.robertCrash);
+        this.bugDeployed();
         break;
       case 'slowed':
+        this.stats.supportTickets++;
+        setStatus(this.status, 'supportIssue', this.stats.seconds);
         break;
       case 'air-clear':
         this.score.style += TUNING.score.airClear;
@@ -397,6 +443,12 @@ export class RunScene extends Phaser.Scene {
         this.toast(`+${TUNING.score.airClear}`, e.obstacle.x, e.obstacle.y - 30, '#2f5d93');
         break;
     }
+  }
+
+  private bugDeployed(): void {
+    this.stats.bugsDeployed++;
+    setStatus(this.status, 'bugDeployed', this.stats.seconds);
+    this.sayIfChasing(EVENT_LINES.robertCrash);
   }
 
   // ---------------------------------------------------------------- world
@@ -598,7 +650,80 @@ export class RunScene extends Phaser.Scene {
         this.skier.tailwind > 0 ? 'TAILWIND · Shift to boost' : 'TAILWIND · land spins to fill',
       );
 
+    this.updateStatusCard();
     if (this.overlay.length > 0) this.overlay.setPosition(width / 2, height / 2);
+  }
+
+  // ---------------------------------------------------------------- status card
+
+  private createStatusCard(): void {
+    this.statusBg = this.add.graphics();
+    const avatar = this.add.image(10, 10, TEX.statusAvatar).setOrigin(0);
+    this.statusDot = this.add.graphics();
+    const name = this.add.text(46, 8, CHARACTERS.runner.displayName, {
+      ...FONT,
+      fontSize: '14px',
+      color: '#17324d',
+      fontStyle: 'bold',
+    });
+    this.statusLabel = this.add.text(60, 25, '', { ...FONT, fontSize: '13px', color: '#4b6a85' });
+    this.statusReason = this.add.text(10, 46, '', {
+      ...FONT,
+      fontSize: '12px',
+      color: '#b3261e',
+      fontStyle: 'bold',
+    });
+    this.statusCard = this.add
+      .container(16, 72, [
+        this.statusBg,
+        avatar,
+        this.statusDot,
+        name,
+        this.statusLabel,
+        this.statusReason,
+      ])
+      .setScrollFactor(0)
+      .setDepth(HUD_DEPTH);
+  }
+
+  /** Redraws Robert's status card, with a little pop whenever the status changes. */
+  private updateStatusCard(): void {
+    const info = currentStatus(this.status, this.stats.seconds);
+    const colors: Record<StatusKind, number> = {
+      active: 0x2bac76,
+      away: 0x9aa7b4,
+      inactive: 0x9aa7b4,
+      lunch: 0xe8a23a,
+      meeting: 0xc0392b,
+      offline: 0x9aa7b4,
+    };
+    const hollow = info.kind === 'away' || info.kind === 'inactive' || info.kind === 'offline';
+    this.statusLabel.setText(info.label);
+    this.statusReason.setText(info.reason);
+    const w = Math.max(170, 72 + this.statusLabel.width, 20 + this.statusReason.width);
+    const h = info.reason ? 66 : 48;
+    this.statusBg
+      .clear()
+      .fillStyle(0xffffff, 0.92)
+      .fillRoundedRect(0, 0, w, h, 8)
+      .lineStyle(1, 0xc8d9e8)
+      .strokeRoundedRect(0, 0, w, h, 8);
+    this.statusDot.clear();
+    if (hollow) this.statusDot.lineStyle(2, colors[info.kind]).strokeCircle(51, 33, 4);
+    else this.statusDot.fillStyle(colors[info.kind]).fillCircle(51, 33, 5);
+
+    if (this.shownStatus !== info.kind) {
+      if (this.shownStatus !== null) {
+        this.statusCard.setScale(1.08);
+        this.tweens.add({
+          targets: this.statusCard,
+          scale: 1,
+          duration: 180,
+          ease: 'Back.easeOut',
+        });
+      }
+      this.shownStatus = info.kind;
+    }
   }
 
   // ---------------------------------------------------------------- UI
@@ -612,37 +737,50 @@ export class RunScene extends Phaser.Scene {
         'Jump the hazards you would otherwise hit. Land spins to fill TAILWIND,\n' +
         'then boost to escape. Steer the snowball into rocks to chip it down.\n\n' +
         'Press Space or click to drop in',
-      true,
+      { clover: true },
     );
   }
 
-  private showMessage(title: string, body: string, withClover = false): void {
+  private showMessage(
+    title: string,
+    body: string,
+    opts: { clover?: boolean; align?: 'center' | 'left'; titleColor?: string; mono?: boolean } = {},
+  ): void {
     this.overlay.removeAll(true);
+    const w = Math.min(660, this.scale.width - 32);
+    const left = opts.align === 'left';
+    const bodyText = this.add
+      .text(left ? -w / 2 + 32 : 0, 0, body, {
+        ...(opts.mono ? { fontFamily: 'Menlo, Consolas, "Courier New", monospace' } : FONT),
+        fontSize: opts.mono ? '14px' : '16px',
+        color: '#17324d',
+        align: left ? 'left' : 'center',
+        wordWrap: { width: w - 56 },
+        lineSpacing: 2,
+      })
+      .setOrigin(left ? 0 : 0.5, 0);
+    const titleText = this.add
+      .text(0, 0, title, {
+        ...FONT,
+        fontSize: '34px',
+        color: opts.titleColor ?? '#1f8a4c',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0.5, 0);
+    const cloverH = opts.clover ? 50 : 0;
+    const h = 22 + cloverH + titleText.height + 14 + bodyText.height + 24;
+    let top = -h / 2 + 22;
     const panel = this.add.graphics();
-    const w = Math.min(640, this.scale.width - 32);
-    const h = withClover ? 300 : 250;
-    panel.fillStyle(0xffffff, 0.94).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
+    panel.fillStyle(0xffffff, 0.95).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
     panel.lineStyle(4, 0x1f8a4c).strokeRoundedRect(-w / 2, -h / 2, w, h, 18);
     const items: Phaser.GameObjects.GameObject[] = [panel];
-    let top = -h / 2 + 22;
-    if (withClover) {
+    if (opts.clover) {
       items.push(this.add.image(0, top + 20, TEX.clover));
-      top += 50;
+      top += cloverH;
     }
-    items.push(
-      this.add
-        .text(0, top, title, { ...FONT, fontSize: '36px', color: '#1f8a4c', fontStyle: 'bold' })
-        .setOrigin(0.5, 0),
-      this.add
-        .text(0, top + 52, body, {
-          ...FONT,
-          fontSize: '16px',
-          color: '#17324d',
-          align: 'center',
-          wordWrap: { width: w - 40 },
-        })
-        .setOrigin(0.5, 0),
-    );
+    titleText.setY(top);
+    bodyText.setY(top + titleText.height + 14);
+    items.push(titleText, bodyText);
     this.overlay.add(items);
     this.overlay.setPosition(this.scale.width / 2, this.scale.height / 2);
   }

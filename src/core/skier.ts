@@ -187,6 +187,7 @@ export function resolveContacts(s: Skier, obstacles: Iterable<Obstacle>, t = TUN
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     if (dx * dx + dy * dy > reach * reach) continue;
+    if (info.effect === 'none') continue;
 
     stillTouching.add(o.id);
     if (s.touching.has(o.id)) continue; // already handled this contact

@@ -106,6 +106,14 @@ describe('contacts', () => {
     expect(s.mode).toBe('air');
   });
 
+  it('skis straight past a cup of tea', () => {
+    const s = createSkier();
+    s.speed = 300;
+    expect(resolveContacts(s, [{ id: 'cup', kind: 'tea', x: 0, y: 0 }])).toEqual([]);
+    expect(s.mode).toBe('ground');
+    expect(s.speed).toBe(300);
+  });
+
   it('halves speed through a drift', () => {
     const s = createSkier();
     s.speed = 300;

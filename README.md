@@ -53,7 +53,14 @@ Requires Node 22+. This repo's `.npmrc` pins the public npm registry.
 - **Slow hazards** (round: drifts, flags) halve your speed.
 - **Launchers** (bright with a chevron: ramps, bumps) throw you into the air. Ramps throw you higher the faster you hit them.
 - **Spins:** land a full rotation for big points and tailwind. Land mid-spin and you wipe out.
-- **Hunter's commentary:** Hunter, Robert's manager, shouts manager-isms at Robert during the chase ("Did you merge that PR?"). Robert talks back: he has lines for landing spins, boosting, crashing and dropping in, and he answers some of Hunter's questions. Edit all of it in `src/config/banter.ts`.
+- **Hunter's commentary:** Hunter, Robert's manager, messages Robert during the chase ("Did you merge that PR?"), with a chat ping each time. Robert never talks on his own: every line he says is a snarky reply to Hunter. Edit both in `src/config/banter.ts`.
+- **Robert's status card** (top left) reacts to the run:
+  - **Away** when Hunter asks for something.
+  - **Inactive** when a bug is deployed (a crash or wipeout).
+  - **Out to lunch** when a support ticket comes in (a drift or flag slows him down).
+  - **In a meeting** while paused, and **Offline** when caught.
+- **Tea** (a cup with a green band): Robert skis past it, but if Hunter's snowball rolls over it he stops for a 1.5 s tea break. Lead him into tea to buy time.
+- **Incident ticket:** getting caught ends the run with an incident report. It shows the ticket number and severity (SEV-3 to SEV-1, by how long you lasted), stats, both characters' last words, and action items.
 - **Hunter (the chaser):** a rumble and an arrow warn you at 700 m, and the snowball arrives at 800 m. It speeds up over time, grows as it swallows obstacles, and shrinks and stalls when it hits rocks. A big enough jump sails over it. If it catches you, the run ends.
 
 ## Project layout
@@ -67,6 +74,8 @@ src/
     skier.ts     movement, jumps, spins, contacts
     chaser.ts    the snowball: warn, spawn, chase, grow and shrink, leash, catch
     scoring.ts
+    status.ts    Robert's chat status (Away, Inactive, Out to lunch...)
+    incident.ts  the game-over incident ticket
     *.test.ts    Vitest specs
   game/        Phaser layer: rendering, input, audio
     scenes/      BootScene (textures) and RunScene (the game)
@@ -76,6 +85,7 @@ src/
   config/
     characters.ts  display names, colors, game-over lines
     banter.ts      what Hunter and Robert say to each other
+    incident.ts    action items for the game-over incident ticket
 docs/
   research.md        deep-research report: original mechanics, genre, library choice
   creative-brief.md  design options and decisions

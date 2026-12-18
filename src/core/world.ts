@@ -1,16 +1,19 @@
 import { hash3, mulberry32, weightedPick } from './rng';
 import { TUNING } from './tuning';
 
-export type ObstacleKind = 'tree' | 'rock' | 'stump' | 'drift' | 'flag' | 'ramp' | 'bump';
+export type ObstacleKind = 'tree' | 'rock' | 'stump' | 'drift' | 'flag' | 'ramp' | 'bump' | 'tea';
 
-/** crash: stops you on the ground. slow: halves speed. launch: sends you airborne. */
-export type ObstacleEffect = 'crash' | 'slow' | 'launch';
+/**
+ * crash: stops you on the ground. slow: halves speed. launch: sends you airborne.
+ * none: the skier passes straight over it.
+ */
+export type ObstacleEffect = 'crash' | 'slow' | 'launch' | 'none';
 
 export interface ObstacleInfo {
   effect: ObstacleEffect;
   radius: number;
-  /** What the chaser does when it rolls over this: grow, or chip and stall. */
-  chaser: 'absorb' | 'shrink' | 'ignore';
+  /** What the chaser does when it rolls over this: grow, chip and stall, or stop for a sip. */
+  chaser: 'absorb' | 'shrink' | 'sip' | 'ignore';
 }
 
 export const OBSTACLES: Record<ObstacleKind, ObstacleInfo> = {
@@ -21,6 +24,7 @@ export const OBSTACLES: Record<ObstacleKind, ObstacleInfo> = {
   flag: { effect: 'slow', radius: 8, chaser: 'absorb' },
   ramp: { effect: 'launch', radius: 16, chaser: 'ignore' },
   bump: { effect: 'launch', radius: 12, chaser: 'ignore' },
+  tea: { effect: 'none', radius: 10, chaser: 'sip' },
 };
 
 export interface Obstacle {
@@ -45,6 +49,7 @@ function kindWeights(difficulty: number): Record<ObstacleKind, number> {
     flag: 6,
     ramp: 9,
     bump: 16 - 6 * difficulty,
+    tea: 4,
   };
 }
 
